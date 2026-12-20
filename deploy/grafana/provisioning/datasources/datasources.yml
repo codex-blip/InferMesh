@@ -1,0 +1,19 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData: { timeInterval: 5s }
+  - name: Ledger
+    uid: ledger
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: infermesh # local development only: use a read-only role in production
+    jsonData: { database: infermesh, sslmode: disable, postgresVersion: 1700 }
+    secureJsonData: { password: infermesh }
+  - name: Jaeger
+    uid: jaeger
+    type: jaeger
+    url: http://jaeger:16686

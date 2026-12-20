@@ -1,0 +1,5 @@
+way,answers,failed,ttft_p50_ms,ttft_max_ms,gap_p50_ms,gap_p95_ms,tokens_per_s_p50
+qwen direct,10,0,96,451,17.3,18.1,58
+qwen via gateway,10,0,113,430,17.3,18.2,59
+gemini via gateway,10,0,391,589,105.4,169.2,214
+groq 20b via gateway,10,0,386,500,0.1,2.6,967

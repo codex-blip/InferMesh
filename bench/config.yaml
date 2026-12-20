@@ -1,0 +1,19 @@
+# Gateway settings of the bench stack: the defaults, except for what is set here.
+routing: { default_policy: cheapest-healthy }
+
+queue:
+  capacity: { high: 3000, normal: 3000, low: 3000 }
+
+anthropic: { enabled: false } # the bench must not be able to reach a real provider
+
+providers:
+  - name: mock-a # cheaper, so it is the first choice
+    base_url: http://mock-a:9090/v1
+    max_concurrency: 2000
+    timeouts: { connect: 2.0, first_token: 2.0, total: 60.0 }
+    models: [{ id: mock-fast, tier: 1, context: 32000, price_per_1m: { input: 0.10, output: 0.10 } }]
+  - name: mock-b
+    base_url: http://mock-b:9090/v1
+    max_concurrency: 2000
+    timeouts: { connect: 2.0, first_token: 2.0, total: 60.0 }
+    models: [{ id: mock-fast, tier: 1, context: 32000, price_per_1m: { input: 0.20, output: 0.20 } }]

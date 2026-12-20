@@ -1,0 +1,7 @@
+label,url,concurrency,stream,requests,ok,ok_percent,rps,chunks_per_s,ttft_p50_ms,ttft_p95_ms,ttft_p99_ms,total_p50_ms,total_p95_ms,total_p99_ms,fallbacks,failures
+no gateway,http://mock-a:9090,50,True,417,417,100.0,21.9,920,102.5,116.4,125.1,2061.4,2076.5,2084.3,0,
+workers=1,http://gateway:8080,50,True,238,238,100.0,20.1,843,105.5,121.5,127.1,2064.0,2081.7,2085.3,0,
+workers=1,http://gateway:8080,250,True,2994,2994,100.0,110.7,4650,117.4,159.9,220.9,2075.1,2111.0,2151.6,0,
+workers=1,http://gateway:8080,1000,True,4714,4331,91.875,145.8,6122,4724.9,5323.9,5423.3,5191.7,6203.8,6635.5,0,503:383
+workers=2,http://gateway:8080,1000,True,7399,7399,100.0,264.6,11114,1805.2,2093.9,2189.8,3305.7,3620.8,3737.9,0,
+workers=4,http://gateway:8080,1000,True,10907,10907,100.0,401.1,16848,327.6,559.4,671.0,2264.2,2460.3,2570.3,0,

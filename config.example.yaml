@@ -1,0 +1,116 @@
+# Copy to config.yaml. Hostnames below are Docker Compose service names; when running
+# the gateway directly on your machine use localhost (e.g. http://localhost:9090/v1).
+# Secrets are never written here: `api_key_env` names an environment variable (see .env).
+
+server:
+  host: 0.0.0.0
+  port: 8080
+  workers: 1
+  admin_token_env: INFERMESH_ADMIN_TOKEN
+
+routing:
+  default_policy: learned         # what `auto` uses: learned | rules | cheapest-healthy | fixed
+  # fixed_model: groq/openai/gpt-oss-120b   # required when default_policy is fixed
+
+auth:
+  enabled: true                   # false = no API keys or budgets: local experiments only
+
+admission:
+  token_safety_margin: 0.10       # the tokenizer is approximate for non-OpenAI models
+  default_max_tokens: 2048        # output cap when the client sends none
+
+queue:                            # waiting room per provider, per gateway process
+  capacity: { high: 200, normal: 500, low: 500 }
+  weights: { high: 5, normal: 3, low: 1 }
+  max_wait: 30                    # seconds, then 429
+
+resilience:
+  # Per model: brief failures are retried, then `auto*` moves on to the next model.
+  retry: { max_attempts: 3, base_backoff: 0.2, max_backoff: 2.0, max_elapsed: 30 }
+  # Pause a provider for `cooldown` s after 5 failures in a row, or 5 within 30 s if
+  # those are at least half of its calls.
+  circuit_breaker: { failure_threshold: 5, failure_rate: 0.5, window: 30, cooldown: 15 }
+
+health:
+  interval: 30                    # seconds between checks of a healthy provider
+  recheck: 5                      # the same for one that is down, so that it returns quickly
+
+# Claude Code requests with the header `X-InferMesh-Route: auto` (defaults shown):
+# anthropic:
+#   routing:
+#     strong: claude-sonnet-5-5    # only requests for this model are routed
+#     cheap: claude-haiku-5-5
+#     long_ask: 2000               # characters; a longer request goes to `strong`
+#     max_failures: 3              # so many failed tool calls for one question, too
+
+providers:
+  - name: groq
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    max_concurrency: 8
+    rpm_limit: 10                 # free tier is reportedly 10 RPM / 100 RPD per ORG since 2026-12-14
+                                  # (older sources say 30 / 1000): start low, check your console
+    timeouts: { connect: 2.0, first_token: 5.0, total: 60.0 }
+    models:
+      # llama-3.3-70b-versatile was shut down on free/developer tiers 2026-08-16.
+      # List current IDs: curl -H "Authorization: Bearer $GROQ_API_KEY" https://api.groq.com/openai/v1/models
+      - id: openai/gpt-oss-20b                        # free-tier "cheap" model for routing
+        tier: 1
+        context: 128000                               # verify
+        price_per_1m: { input: 0.10, output: 0.50 }   # PLACEHOLDER reference price: verify
+        min_max_tokens: 1024                          # reasoning model: thinking eats max_tokens
+        prompt_overhead: 80                           # measured: hidden system text adds ~70 tokens
+        default_params: { reasoning_effort: low }     # less thinking = faster, cheaper
+      - id: openai/gpt-oss-120b                       # free-tier "strong" model
+        tier: 2
+        context: 128000                               # verify
+        price_per_1m: { input: 0.15, output: 0.60 }   # from third-party trackers: verify on console.groq.com
+        min_max_tokens: 1024
+        prompt_overhead: 80                           # measured: hidden system text adds ~70 tokens
+        default_params: { reasoning_effort: low }
+
+  - name: gemini
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: GEMINI_API_KEY
+    rpm_limit: 10                 # free tier; sources say 10-15 RPM, ~500-1500 RPD: see AI Studio
+    timeouts: { connect: 2.0, first_token: 15.0, total: 60.0 }
+    models:
+      # gemini-2.5-flash was retired 2026-12-01 (silently rerouted to 3.5-flash-lite).
+      # List the IDs your key can use: curl -H "Authorization: Bearer $GEMINI_API_KEY" \
+      #   https://generativelanguage.googleapis.com/v1beta/openai/models
+      - id: gemini-3.5-flash-lite
+        tier: 2
+        context: 1000000                              # verify
+        price_per_1m: { input: 0.30, output: 2.50 }   # PLACEHOLDER (old 2.5-flash price): verify
+
+  - name: lmstudio                # LM Studio on this machine, port 1234
+    base_url: http://host.docker.internal:1234/v1   # without Docker: http://localhost:1234/v1
+    max_concurrency: 2
+    timeouts: { connect: 2.0, first_token: 30.0, total: 120.0 }
+    models:
+      - id: qwen/qwen3.5-4b
+        tier: 1
+        context: 8192             # the *loaded* context length in LM Studio, not the maximum
+        private: true
+        price_per_1m: { input: 0, output: 0 }
+        # Its thinking uses 1500+ tokens for a greeting. "none" makes replies ~60x faster.
+        default_params: { reasoning_effort: none }
+
+  - name: ollama
+    base_url: http://ollama:11434/v1
+    models:
+      - id: llama3.2:3b
+        tier: 1
+        context: 8192
+        private: true
+        auto_route: false         # set to true after pulling the model, else auto-cheap picks it and fails
+        price_per_1m: { input: 0, output: 0 }
+
+  - name: mock
+    base_url: http://mockprovider:9090/v1
+    models:
+      - id: mock-fast
+        tier: 1
+        context: 32000
+        auto_route: false         # test double: never let `auto` pick it
+        price_per_1m: { input: 0.10, output: 0.10 }

@@ -1,0 +1,7 @@
+label,url,concurrency,stream,requests,ok,ok_percent,rps,chunks_per_s,ttft_p50_ms,ttft_p95_ms,ttft_p99_ms,total_p50_ms,total_p95_ms,total_p99_ms,fallbacks,failures
+workers=4,http://gateway:8080,50,True,346,346,100.0,21.9,920,104.2,122.2,130.2,2063.4,2081.5,2090.4,0,
+workers=4,http://gateway:8080,100,True,676,676,100.0,42.4,1783,102.5,121.4,128.4,2061.3,2079.4,2087.6,0,
+workers=4,http://gateway:8080,250,True,1688,1688,100.0,105.3,4422,105.3,122.0,128.6,2064.7,2082.1,2089.1,0,
+workers=4,http://gateway:8080,500,True,3368,3368,100.0,209.8,8811,107.9,125.8,135.5,2070.3,2101.2,2136.0,0,
+workers=4,http://gateway:8080,1000,True,6538,6538,100.0,402.7,16913,148.5,388.1,461.7,2120.2,2320.4,2384.9,0,
+workers=4,http://gateway:8080,2000,True,7245,7245,100.0,413.3,17358,2260.5,2654.2,2768.4,3778.3,4191.7,4355.5,0,

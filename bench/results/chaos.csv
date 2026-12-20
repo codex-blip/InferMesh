@@ -1,0 +1,6 @@
+scenario,concurrency,requests,ok_percent,failed,fallback_answers,retried_answers,ttft_p95_before_ms,ttft_p95_during_ms,circuit
+outage,100,2667,100.0,0,1471,12,124.2,121.1,0.0s:closed 10.3s:open 40.3s:half_open 40.5s:closed
+slow,100,2567,100.0,0,1556,101,122.4,2107.6,0.0s:closed 12.2s:open 27.2s:half_open 29.2s:open 44.2s:half_open 44.4s:closed
+busy,100,2644,100.0,0,945,945,120.7,181.4,0.0s:closed
+flapping,100,2561,100.0,0,1470,18,124.6,125.2,0.0s:closed 10.2s:open 25.2s:half_open 25.4s:closed 26.2s:open 41.4s:closed
+reset,100,2739,92.844,196,1523,0,122.4,121.9,0.0s:closed 12.4s:open 27.3s:half_open 27.5s:closed 28.6s:open 43.5s:half_open 43.7s:closed

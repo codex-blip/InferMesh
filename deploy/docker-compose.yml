@@ -1,0 +1,116 @@
+name: infermesh
+
+# Ports are bound to 127.0.0.1: reachable from this machine only, not from your network.
+
+x-app-env: &app-env
+  INFERMESH_CONFIG_PATH: /app/config.yaml
+  INFERMESH_DATABASE_URL: postgresql://infermesh:infermesh@postgres:5432/infermesh
+  INFERMESH_REDIS_URL: redis://redis:6379/0
+
+services:
+  gateway:
+    build: ..
+    ports: ["127.0.0.1:8080:8080"]
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      <<: *app-env
+      INFERMESH_OTLP_ENDPOINT: http://otel-collector:4317 # delete to switch tracing off
+      PROMETHEUS_MULTIPROC_DIR: /run/prometheus
+      WEB_CONCURRENCY: ${WORKERS:-1} # uvicorn processes
+    tmpfs: ["/run/prometheus:mode=1777"] # in memory: must be empty after every restart
+    volumes:
+      - ../config.yaml:/app/config.yaml:ro
+    extra_hosts: ["host.docker.internal:host-gateway"] # LM Studio runs on the host
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8080/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  migrate: # runs once per `up`, then exits
+    build: ..
+    command: ["alembic", "upgrade", "head"]
+    environment: *app-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: postgres:17-alpine
+    ports: ["127.0.0.1:5432:5432"]
+    environment: # local development only; use real secrets in production
+      POSTGRES_USER: infermesh
+      POSTGRES_PASSWORD: infermesh
+      POSTGRES_DB: infermesh
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "infermesh", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    # appendonly: budgets must survive a restart, or every key could spend its budget again
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mockprovider:
+    build:
+      context: ..
+      dockerfile: mockprovider/Dockerfile
+    ports: ["127.0.0.1:9090:9090"]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9091:9090"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  grafana: # http://localhost:3000
+    image: grafana/grafana:12.1.0
+    ports: ["127.0.0.1:3000:3000"]
+    environment: # read-only without a login: fine on 127.0.0.1, never on a public address
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/overview.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.133.0
+    command: ["--config=/etc/otel-collector.yml"]
+    volumes: [./otel-collector.yml:/etc/otel-collector.yml:ro]
+
+  jaeger: # http://localhost:16686; keeps traces in memory only
+    image: jaegertracing/jaeger:2.9.0
+    ports: ["127.0.0.1:16686:16686"]
+
+  ollama: # optional: docker compose --profile ollama up -d
+    profiles: [ollama]
+    image: ollama/ollama:latest
+    ports: ["127.0.0.1:11434:11434"]
+    volumes: [ollama_models:/root/.ollama]
+    # First run: docker compose exec ollama ollama pull llama3.2:3b
+
+volumes:
+  postgres_data:
+  redis_data:
+  prometheus_data:
+  ollama_models:

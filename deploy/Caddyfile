@@ -1,0 +1,15 @@
+{$DOMAIN} {
+	# Only the API is public. For /admin and /metrics: ssh -L 8080:localhost:8080 user@server
+	@public path /v1/* /healthz
+	handle @public {
+		request_body {
+			max_size 10MB
+		}
+		reverse_proxy gateway:8080 {
+			flush_interval -1 # pass every token on at once
+		}
+	}
+	handle {
+		respond 404
+	}
+}

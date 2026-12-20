@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 5s # fast enough to watch a failover; 15-30 s is usual in production
+
+scrape_configs:
+  - job_name: infermesh
+    static_configs:
+      - targets: [gateway:8080]
+        labels: { stack: main }
+      - targets: [host.docker.internal:8081] # deploy/docker-compose.bench.yml, when running
+        labels: { stack: bench }

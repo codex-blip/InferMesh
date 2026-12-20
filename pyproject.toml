@@ -1,0 +1,66 @@
+[project]
+name = "infermesh"
+version = "0.1.0"
+description = "Cost-aware LLM inference gateway (OpenAI-compatible)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "fastapi>=0.168.3",
+    "httpx>=0.29.0",
+    "httpx-aiohttp>=0.3.0",
+    "numpy>=2.5.5",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.46.2",
+    "opentelemetry-sdk>=1.46.2",
+    "prometheus-client>=0.27.0",
+    "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.5",
+    "redis>=8.2.1",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "structlog>=26.1.0",
+    "tiktoken>=0.14.0",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.16,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "aiohttp>=3.14.5",
+    "asyncpg-stubs>=0.32.0",
+    "matplotlib>=3.11.2",
+    "mypy>=2.5.0",
+    "pip-audit>=2.10.1",
+    "pyarrow>=26.0.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.8",
+    "scikit-learn>=1.10.0",
+    "testcontainers>=4.15.0",
+    "types-pyyaml>=6.0.12.20261217",
+]
+
+[[tool.mypy.overrides]]
+module = "pyarrow.*"
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]

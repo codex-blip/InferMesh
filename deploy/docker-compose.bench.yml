@@ -1,0 +1,74 @@
+# A separate stack for load and failure tests, with its own throwaway database and Redis,
+# so that it can't touch your real keys, budgets or ledger. No provider keys in here.
+name: infermesh-bench
+
+x-app-env: &app-env
+  INFERMESH_CONFIG_PATH: /app/config.yaml
+  INFERMESH_DATABASE_URL: postgresql://postgres:bench@postgres:5432/postgres
+  INFERMESH_REDIS_URL: redis://redis:6379/0
+  INFERMESH_ADMIN_TOKEN: bench-only
+  INFERMESH_LOG_LEVEL: ${LOG_LEVEL:-WARNING}
+
+x-mock: &mock
+  build: { context: .., dockerfile: mockprovider/Dockerfile }
+  environment:
+    MOCK_TOKENS_PER_SEC: ${MOCK_TOKENS_PER_SEC:-20}
+    # Must stay 1 for chaos.py: /_control only reaches one process.
+    WEB_CONCURRENCY: ${MOCK_WORKERS:-1}
+
+services:
+  gateway:
+    build: ..
+    command: ${GATEWAY_COMMAND:-uvicorn infermesh.main:app_factory --factory --host 0.0.0.0 --port 8080 --loop uvloop --no-access-log}
+    ports: ["127.0.0.1:8081:8080"]
+    environment:
+      <<: *app-env
+      WEB_CONCURRENCY: ${WORKERS:-1}
+      PROMETHEUS_MULTIPROC_DIR: /run/prometheus
+      PYTHONASYNCIODEBUG: ${ASYNCIO_DEBUG:-}
+    tmpfs: ["/run/prometheus:mode=1777"]
+    volumes: ["../bench/config.yaml:/app/config.yaml:ro"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      mock-a: { condition: service_started }
+      mock-b: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8080/healthz')"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build: ..
+    command: ["alembic", "upgrade", "head"]
+    environment: *app-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_PASSWORD: bench }
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 1s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      retries: 30
+
+  mock-a: *mock
+  mock-b: *mock
+
+  tools: # docker compose run --rm tools python -m loadgen.run ...
+    profiles: [tools]
+    build: { context: .., dockerfile: loadgen/Dockerfile }
+    environment: { ADMIN_TOKEN: bench-only }
+    volumes:
+      - ../loadgen:/srv/loadgen:ro
+      - ../bench:/srv/bench

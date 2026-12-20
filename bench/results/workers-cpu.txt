@@ -1,0 +1,5 @@
+workers=1 concurrency=50 cpu_cores=0.32
+workers=1 concurrency=250 cpu_cores=0.88
+workers=1 concurrency=1000 cpu_cores=1.03
+workers=2 concurrency=1000 cpu_cores=1.92
+workers=4 concurrency=1000 cpu_cores=3.49

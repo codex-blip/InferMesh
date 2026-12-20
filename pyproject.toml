@@ -3,6 +3,7 @@ name = "infermesh"
 version = "0.1.0"
 description = "Cost-aware LLM inference gateway (OpenAI-compatible)"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",

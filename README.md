@@ -212,3 +212,8 @@ make bench-down
 To run without Postgres and Redis, set `auth.enabled: false` and use `make mock` and `make dev`.
 The mock provider can be reconfigured live, e.g. a 20 s outage:
 `curl -X POST localhost:9090/_control -d '{"outage_seconds": 20}'`
+
+## License
+
+[MIT](LICENSE). The test questions come from public datasets with their own licences, listed in
+[bench/datasets/README.md](bench/datasets/README.md).
